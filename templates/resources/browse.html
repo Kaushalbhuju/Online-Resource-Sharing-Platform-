@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Browse Resources - EduShare{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <!-- Search and Filters -->
+    <div class="filters-container">
+        <h3 class="mb-4">Browse Educational Resources</h3>
+        
+        <form method="GET" class="row g-3">
+            <div class="col-md-4">
+                <input type="text" class="form-control" name="search" placeholder="Search resources..." 
+                       value="{{ search }}">
+            </div>
+            <div class="col-md-2">
+                <select class="form-select" name="subject">
+                    <option value="">All Subjects</option>
+                    {% for subject in subjects %}
+                    <option value="{{ subject.id }}" {% if selected_subject == subject.id|stringformat:"s" %}selected{% endif %}>
+                        {{ subject.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select class="form-select" name="grade_level">
+                    <option value="">All Grades</option>
+                    {% for grade in grade_levels %}
+                    <option value="{{ grade.id }}" {% if selected_grade_level == grade.id|stringformat:"s" %}selected{% endif %}>
+                        {{ grade.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select class="form-select" name="type">
+                    <option value="">All Types</option>
+                    <option value="document" {% if selected_type == "document" %}selected{% endif %}>Documents</option>
+                    <option value="video" {% if selected_type == "video" %}selected{% endif %}>Videos</option>
+                    <option value="quiz" {% if selected_type == "quiz" %}selected{% endif %}>Quizzes</option>
+                    <option value="assignment" {% if selected_type == "assignment" %}selected{% endif %}>Assignments</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-search me-1"></i>Search
+                </button>
+            </div>
+        </form>
+        
+        <!-- Sort Options -->
+        <div class="row mt-3">
+            <div class="col-md-6">
+                <small class="text-muted">
+                    Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ page_obj.paginator.count }} resources
+                </small>
+            </div>
+            <div class="col-md-6 text-end">
+                <div class="btn-group btn-group-sm" role="group">
+                    <a href="?{% for key, value in request.GET.items %}{% if key != 'ordering' %}{{ key }}={{ value }}&{% endif %}{% endfor %}ordering=-upload_date" 
+                       class="btn {% if ordering == '-upload_date' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                        Newest
+                    </a>
+                    <a href="?{% for key, value in request.GET.items %}{% if key != 'ordering' %}{{ key }}={{ value }}&{% endif %}{% endfor %}ordering=-average_rating" 
+                       class="btn {% if ordering == '-average_rating' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                        Top Rated
+                    </a>
+                    <a href="?{% for key, value in request.GET.items %}{% if key != 'ordering' %}{{ key }}={{ value }}&{% endif %}{% endfor %}ordering=-views" 
+                       class="btn {% if ordering == '-views' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                        Most Viewed
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resources Grid -->
+    <div class="row g-4 mt-2">
+        {% for resource in page_obj %}
+        <div class="col-lg-4 col-md-6">
+            <div class="card resource-card h-100">
+                <div class="card-body position-relative">
+                    <span class="badge bg-primary resource-type-badge">{{ resource.get_resource_type_display }}</span>
+                    
+                    <h5 class="card-title">{{ resource.title }}</h5>
+                    <p class="card-text">{{ resource.description|truncatewords:20 }}</p>
+                    
+                    <div class="resource-meta mb-3">
+                        <small class="text-muted">
+                            <i class="fas fa-user me-1"></i>{{ resource.uploaded_by.get_full_name|default:resource.uploaded_by.username }}
+                            <br>
+                            <i class="fas fa-book me-1"></i>{{ resource.subject.name }}
+                            <span class="mx-2">•</span>
+                            <i class="fas fa-graduation-cap me-1"></i>{{ resource.grade_level.name }}
+                            <br>
+                            <i class="fas fa-eye me-1"></i>{{ resource.views }} views
+                            <span class="mx-2">•</span>
+                            <i class="fas fa-download me-1"></i>{{ resource.downloads }} downloads
+                        </small>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div class="rating-stars">
+                            {% for i in "12345" %}
+                            <i class="fas fa-star {% if forloop.counter <= resource.average_rating %}text-warning{% else %}text-muted{% endif %}"></i>
+                            {% endfor %}
+                            <small class="ms-1">({{ resource.average_rating|floatformat:1 }})</small>
+                        </div>
+                        {% if user.is_authenticated %}
+                        <button class="btn btn-sm btn-outline-secondary bookmark-btn" data-resource-id="{{ resource.id }}">
+                            <i class="far fa-bookmark"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="d-grid">
+                        <a href="{% url 'resources:detail' resource.id %}" class="btn btn-primary">
+                            <i class="fas fa-eye me-1"></i>View Details
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="text-center py-5">
+                <i class="fas fa-search fa-3x text-muted mb-3"></i>
+                <h4 class="text-muted">No resources found</h4>
+                <p class="text-muted">Try adjusting your search criteria or browse all resources.</p>
+                <a href="{% url 'resources:browse' %}" class="btn btn-primary">
+                    <i class="fas fa-refresh me-1"></i>Clear Filters
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <nav aria-label="Resources pagination" class="mt-5">
+        <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}">
+                    <i class="fas fa-chevron-left"></i>
+                </a>
+            </li>
+            {% endif %}
+            
+            {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+            <li class="page-item active">
+                <span class="page-link">{{ num }}</span>
+            </li>
+            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+            <li class="page-item">
+                <a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value }}&{% endif %}{% endfor %}page={{ num }}">{{ num }}</a>
+            </li>
+            {% endif %}
+            {% endfor %}
+            
+            {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}">
+                    <i class="fas fa-chevron-right"></i>
+                </a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}
+
